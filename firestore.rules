@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: groups
+    // Document ID: [groupId]
+    // Fields:
+    //   - id: string (required, 6 digits) - The unique 6-digit ID for the group.
+    //   - name: string (required, 1-50 chars) - The name of the group.
+    //   - description: string (optional, 0-200 chars) - Group description.
+    //   - createdBy: string (required) - The UID of the creator.
+    //   - members: list (required, max 50) - List of member UIDs.
+    //   - totalPoints: number (required) - Total activity points.
+    //   - isPublic: bool (required) - Whether the group is discoverable.
+    //   - createdAt: timestamp (required) - Creation time.
+    //
+    // Collection: users
+    // Document ID: [userId]
+    // Fields:
+    //   - uid: string (required) - User UID.
+    //   - email: string (required) - User email.
+    //   - displayName: string (required) - User display name.
+    //   - photoURL: string (optional) - User photo URL.
+    //   - createdAt: timestamp (required) - Registration time.
+    //
+    // Collection: userStats
+    // Document ID: [userId]
+    // Fields:
+    //   - uid: string (required) - User UID.
+    //   - displayName: string (required) - User display name.
+    //   - photoURL: string (optional) - User photo URL.
+    //   - tasbihCount: number (required) - Total tasbih count.
+    //   - quranPagesRead: number (required) - Total quran pages read.
+    //   - timeSpentMinutes: number (required) - Total time spent in minutes.
+    //   - lastActive: timestamp (required) - Last activity time.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isMember(groupData) {
+      return isAuthenticated() && request.auth.uid in groupData.members;
+    }
+
+    function isValidGroup(data) {
+      return data.id is string && data.id.matches('^[0-9]{6}$') &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 200)) &&
+             data.createdBy is string &&
+             data.members is list && data.members.size() <= 50 &&
+             data.totalPoints is number &&
+             data.isPublic is bool &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidUser(data) {
+      return data.uid is string && data.uid == request.auth.uid &&
+             data.email is string && data.email.size() > 0 &&
+             data.displayName is string && data.displayName.size() > 0 &&
+             data.createdAt is timestamp;
+     }
+
+    function isValidUserStats(data) {
+      return data.uid is string && data.uid == request.auth.uid &&
+             data.displayName is string && data.displayName.size() > 0 &&
+             data.tasbihCount is number &&
+             data.quranPagesRead is number &&
+             data.timeSpentMinutes is number &&
+             data.lastActive is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.role in ['user', 'bot'] &&
+             data.content is string && data.content.size() > 0 &&
+             data.timestamp is timestamp;
+    }
+
+    function isValidGroupChatMessage(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.userName is string && data.userName.size() > 0 &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 1000 &&
+             data.timestamp is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /groups/{groupId} {
+      // Allow reading if authenticated (for global leaderboard and joining)
+      allow get, list: if isAuthenticated();
+
+      // Allow creating a group if authenticated and data is valid
+      allow create: if isAuthenticated() && 
+                      isValidGroup(request.resource.data) && 
+                      request.resource.data.createdBy == request.auth.uid &&
+                      request.resource.data.members[0] == request.auth.uid &&
+                      request.resource.data.members.size() == 1;
+
+      // Allow updating if the user is a member
+      allow update: if isAuthenticated() && 
+                      isMember(resource.data) &&
+                      isValidGroup(request.resource.data) &&
+                      request.resource.data.createdBy == resource.data.createdBy &&
+                      request.resource.data.createdAt == resource.data.createdAt;
+
+      // Allow deleting only by the creator
+      allow delete: if isAuthenticated() && request.auth.uid == resource.data.createdBy;
+
+      // Subcollections for activities and dhikr sessions
+      match /activities/{activityId} {
+        allow read: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.members;
+        allow create: if isAuthenticated() && 
+                        request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.members &&
+                        request.resource.data.userId == request.auth.uid &&
+                        request.resource.data.groupId == groupId;
+      }
+
+      match /dhikrSessions/{sessionId} {
+        allow read: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.members;
+        allow create: if isAuthenticated() && 
+                        request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.members &&
+                        request.resource.data.createdBy == request.auth.uid &&
+                        request.resource.data.groupId == groupId;
+        allow update: if isAuthenticated() && 
+                        request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.members &&
+                        request.resource.data.groupId == groupId;
+        allow delete: if isAuthenticated() && 
+                        (request.auth.uid == resource.data.createdBy || 
+                         request.auth.uid == get(/databases/$(database)/documents/groups/$(groupId)).data.createdBy);
+      }
+
+      match /chat/{messageId} {
+        allow read: if isAuthenticated() && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.members;
+        allow create: if isAuthenticated() && 
+                        request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.members &&
+                        isValidGroupChatMessage(request.resource.data);
+      }
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(userId) && isValidUser(request.resource.data);
+
+      match /chatHistory/{messageId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidChatMessage(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    match /userStats/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(userId) && isValidUserStats(request.resource.data);
+    }
+  }
+}

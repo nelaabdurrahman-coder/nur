@@ -1,0 +1,8 @@
+{
+  "name": "Nur - Your Islamic Companion",
+  "description": "A comprehensive Islamic companion app featuring location-based prayer times, digital Quran with translations, 99 Names of Allah, and an AI spiritual assistant powered by Gemini.",
+  "requestFramePermissions": [
+    "geolocation",
+    "microphone"
+  ]
+}

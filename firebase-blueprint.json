@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "Group": {
+      "title": "Group",
+      "description": "A group for friends to share their spiritual journey.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "A unique 6-digit ID for the group."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the group."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the group's purpose."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether the group is publicly discoverable."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "The UID of the user who created the group."
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "A list of UIDs of the members in the group."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the group was created."
+        },
+        "totalPoints": {
+          "type": "integer",
+          "description": "The total activity points of the group."
+        }
+      },
+      "required": ["id", "name", "createdBy", "members", "createdAt", "totalPoints", "isPublic"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User profile information.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The unique ID of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "The user's profile photo URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the user registered."
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt"]
+    },
+    "GroupActivity": {
+      "title": "GroupActivity",
+      "description": "A spiritual activity performed by a group member.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "activityType": { "type": "string" },
+        "points": { "type": "integer" },
+        "content": { "type": "string", "description": "Optional content for the activity (e.g. AI insight)." },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "userId", "userName", "activityType", "points", "timestamp"]
+    },
+    "SharedDhikrSession": {
+      "title": "SharedDhikrSession",
+      "description": "A real-time shared dhikr session for a group.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "title": { "type": "string" },
+        "target": { "type": "integer" },
+        "currentCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "title", "target", "currentCount", "status", "createdBy", "createdAt"]
+    },
+    "UserStats": {
+      "title": "UserStats",
+      "description": "Spiritual progress statistics for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "tasbihCount": { "type": "integer" },
+        "quranPagesRead": { "type": "integer" },
+        "timeSpentMinutes": { "type": "integer" },
+        "lastActive": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "tasbihCount", "quranPagesRead", "timeSpentMinutes", "lastActive"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message in an AI chat session.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "bot"] },
+        "content": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uri": { "type": "string" },
+              "title": { "type": "string" }
+            }
+          }
+        }
+      },
+      "required": ["role", "content", "timestamp"]
+    },
+    "GroupChatMessage": {
+      "title": "GroupChatMessage",
+      "description": "A message sent in a group chat.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userPhoto": { "type": "string" },
+        "content": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "content", "timestamp"]
+    }
+  },
+  "firestore": {
+    "groups/{groupId}": {
+      "schema": "Group",
+      "description": "Collection of groups."
+    },
+    "groups/{groupId}/chat/{messageId}": {
+      "schema": "GroupChatMessage",
+      "description": "Group chat messages."
+    },
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles."
+    },
+    "users/{userId}/chatHistory/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Persistent AI chat history for the user."
+    },
+    "userStats/{userId}": {
+      "schema": "UserStats",
+      "description": "User spiritual statistics."
+    },
+    "groups/{groupId}/activities/{activityId}": {
+      "schema": "GroupActivity",
+      "description": "Activities performed by group members."
+    },
+    "groups/{groupId}/dhikrSessions/{sessionId}": {
+      "schema": "SharedDhikrSession",
+      "description": "Shared dhikr sessions within a group."
+    }
+  }
+}

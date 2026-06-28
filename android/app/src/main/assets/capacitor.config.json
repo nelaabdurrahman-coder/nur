@@ -1,0 +1,8 @@
+{
+	"appId": "com.nur.app",
+	"appName": "Nur - Your Islamic Companion",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https"
+	}
+}
